@@ -12,17 +12,22 @@ const rl = readline.createInterface({
 
 // MongoDB setup
 const uri = process.env.MONGO_URI;
-const client = new MongoClient(uri);
+if (!uri) {
+  console.error("❌ MONGO_URI missing in .env");
+  process.exit(1);
+}
+
+const client = new MongoClient(uri); 
 let collection;
 
-// Initialize MongoDB connection
 async function initDB() {
   try {
     await client.connect();
     const db = client.db('nodevault');
     collection = db.collection('records');
+    console.log("✅ MongoDB connected!");
   } catch (err) {
-    console.error('MongoDB connection failed:', err);
+    console.error('MongoDB connection failed:', err.message);
     process.exit(1);
   }
 }
@@ -53,8 +58,8 @@ async function addRecord() {
 
 async function listRecords() {
   const records = await collection.find().toArray();
-  if (records.length === 0) console.log('No records found.');
-  else records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString().split('T')[0]}`));
+  if (!records.length) console.log('No records found.');
+  else records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString()}`));
   menu();
 }
 
@@ -84,13 +89,10 @@ async function deleteRecord() {
 
 async function searchRecords() {
   rl.question('Enter search keyword: ', async keyword => {
-    const regex = new RegExp(keyword, 'i'); // case-insensitive
-    const records = await collection.find({ $or: [{ name: regex }, { _id: regex }] }).toArray();
-    if (records.length === 0) console.log('No records found.');
-    else {
-      console.log(`Found ${records.length} matching record(s):`);
-      records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString().split('T')[0]}`));
-    }
+    const regex = new RegExp(keyword, 'i');
+    const records = await collection.find({ $or: [{ name: regex }] }).toArray();
+    if (!records.length) console.log('No records found.');
+    else records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString()}`));
     menu();
   });
 }
@@ -102,7 +104,7 @@ async function sortRecords() {
       sortObj[field] = order.toLowerCase() === 'asc' ? 1 : -1;
       const records = await collection.find().sort(sortObj).toArray();
       console.log('Sorted Records:');
-      records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString().split('T')[0]}`));
+      records.forEach(r => console.log(`ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString()}`));
       menu();
     });
   });
@@ -112,7 +114,7 @@ async function exportData() {
   const records = await collection.find().toArray();
   const exportPath = path.join(__dirname, 'export.txt');
   const header = `Exported at: ${new Date().toISOString()}\nTotal Records: ${records.length}\n\n`;
-  const content = records.map(r => `ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString().split('T')[0]}`).join('\n');
+  const content = records.map(r => `ID: ${r._id} | Name: ${r.name} | Value: ${r.value} | Created: ${r.createdAt.toISOString()}`).join('\n');
   fs.writeFileSync(exportPath, header + content);
   console.log(`✅ Data exported successfully to ${exportPath}`);
   menu();
@@ -120,9 +122,8 @@ async function exportData() {
 
 async function viewStats() {
   const records = await collection.find().toArray();
-  if (records.length === 0) {
-    console.log('No records available.');
-  } else {
+  if (!records.length) console.log('No records available.');
+  else {
     const lastModified = records.reduce((a, b) => a.createdAt > b.createdAt ? a : b).createdAt;
     const longestName = records.reduce((a, b) => a.name.length > b.name.length ? a : b);
     const dates = records.map(r => r.createdAt);
@@ -132,7 +133,7 @@ async function viewStats() {
 --------------------------
 Total Records: ${records.length}
 Last Modified: ${lastModified.toISOString()}
-Longest Name: ${longestName.name} (${longestName.name.length} characters)
+Longest Name: ${longestName.name} (${longestName.name.length} chars)
 Earliest Record: ${earliest.toISOString().split('T')[0]}
 Latest Record: ${latest.toISOString().split('T')[0]}
 `);
@@ -166,8 +167,14 @@ function menu() {
       case '6': await sortRecords(); break;
       case '7': await exportData(); break;
       case '8': await viewStats(); break;
-      case '9': console.log('👋 Exiting NodeVault...'); rl.close(); await client.close(); break;
-      default: console.log('Invalid option.'); menu(); break;
+      case '9':
+        console.log('👋 Exiting NodeVault...');
+        rl.close();
+        await client.close();
+        process.exit(0);
+      default:
+        console.log('❌ Invalid option, try again.');
+        menu();
     }
   });
 }
@@ -177,4 +184,3 @@ function menu() {
   await initDB();
   menu();
 })();
-

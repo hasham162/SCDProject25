@@ -1,0 +1,29 @@
+version: "3.8"
+
+services:
+  mongo:
+    image: mongo:4.4
+    container_name: scd-mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+
+  backend:
+    build: .
+    container_name: scd-backend
+    restart: always
+    env_file:
+      - .env
+    depends_on:
+      - mongo
+    ports:
+      - "3000:3000"
+    command: node main.js
+
+volumes:
+  mongo-data:

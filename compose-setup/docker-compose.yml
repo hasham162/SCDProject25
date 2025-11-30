@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:4.4
+    container_name: nodevault-mongo
+    restart: always
+    networks:
+      - nodevault-net
+    volumes:
+      - mongo-data:/data/db
+
+  backend:
+    image: nodevault-backend
+    container_name: nodevault-app
+    restart: always
+    depends_on:
+      - mongodb
+    networks:
+      - nodevault-net
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+
+volumes:
+  mongo-data:
+
+networks:
+  nodevault-net:
+    driver: bridge
